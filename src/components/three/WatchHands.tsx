@@ -2,7 +2,6 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useWatchTime } from "@/hooks/useWatchTime";
-import { useExperienceState } from "@/lib/store";
 import type { WatchNodes } from "./RolexModel";
 
 const TWO_PI = Math.PI * 2;
@@ -12,11 +11,11 @@ const TWO_PI = Math.PI * 2;
  * local time (plus the optional time-setting offset). Logic-only component.
  */
 export function WatchHands({ nodes }: { nodes: WatchNodes }) {
-  const offsetMinutes = useExperienceState((s) => s.timeOffsetMinutes);
-  const angles = useWatchTime(offsetMinutes, { sweeping: true });
+  const angles = useWatchTime({ sweeping: true });
 
   useFrame(() => {
     const a = angles.current;
+    if (!a) return;
     if (nodes.hourHand) nodes.hourHand.rotation.z = -a.hour;
     if (nodes.minuteHand) nodes.minuteHand.rotation.z = -a.minute;
     if (nodes.secondHand) nodes.secondHand.rotation.z = -a.second;

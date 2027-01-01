@@ -1,4 +1,11 @@
 import { useSyncExternalStore } from "react";
+import {
+  INITIAL_INIT_STATE,
+  isFallbackActive,
+  reduceInit,
+  type InitEvent,
+  type InitSnapshot,
+} from "./initMachine";
 
 export type EnvironmentId =
   | "studio"
@@ -29,6 +36,8 @@ export interface ExperienceState {
   webglSupported: boolean;
   /** Movement inspection: case back is lifted away and interior lighting turns on. */
   interiorFocus: boolean;
+  /** Initialization state machine snapshot (see initMachine.ts). */
+  init: InitSnapshot;
 }
 
 const initialState: ExperienceState = {
@@ -48,6 +57,7 @@ const initialState: ExperienceState = {
   storyPhase: 0,
   webglSupported: true,
   interiorFocus: false,
+  init: INITIAL_INIT_STATE,
 };
 
 let state: ExperienceState = { ...initialState };
@@ -78,6 +88,18 @@ export function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Dispatch one event into the initialization state machine. */
+export function dispatchInit(event: InitEvent): InitSnapshot {
+  const next = reduceInit(state.init, event);
+  if (next === state.init) return next;
+  setState({ init: next });
+  // Entering the static fallback always releases any inspection lock.
+  if (isFallbackActive(next.phase) && state.viewMode !== "story") {
+    setState({ viewMode: "story", exploded: false, autoRotate: false, interiorFocus: false });
+  }
+  return next;
+}
+
 export function useExperienceState(): ExperienceState;
 export function useExperienceState<T>(selector: (state: ExperienceState) => T): T;
 export function useExperienceState<T>(selector?: (state: ExperienceState) => T): ExperienceState | T {
@@ -103,6 +125,8 @@ export const runtime = {
   inspectExplode: 0,
   inspectNight: 0,
   envBlend: 1,
+  /** performance.now() when the first usable 3D frame was presented (0 = not yet). */
+  firstFrameAt: 0,
 };
 
 export const STORY_PHASES = [

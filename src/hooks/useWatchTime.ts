@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { getState } from "@/lib/store";
 
 export interface WatchTimeAngles {
   /** Radians, clockwise from 12 o'clock. */
@@ -44,34 +45,31 @@ export function computeWatchAngles(time: Date, sweeping = true): WatchTimeAngles
   };
 }
 
+export interface UseWatchTimeOptions {
+  sweeping?: boolean;
+  onTick?: (angles: WatchTimeAngles) => void;
+}
+
 /**
  * Live watch time driven by the browser Date API and R3F's useFrame.
- * `offsetMinutes` shifts the displayed time (interactive time-setting mode).
+ * Reads the time-setting offset from the store each frame, so the hands follow
+ * the device clock and the inspection slider without re-rendering React.
  */
-export function useWatchTime(
-  offsetMinutes: number,
-  options: { sweeping?: boolean; onTick?: (angles: WatchTimeAngles) => void } = {},
-) {
-  const angles = useRef<WatchTimeAngles>(computeWatchAngles(new Date(), true));
-  const opts = useRef(options);
-  opts.current = options;
-  const offsetRef = useRef(offsetMinutes);
-  offsetRef.current = offsetMinutes;
+export function useWatchTime(options: UseWatchTimeOptions = {}) {
+  const angles = useRef<WatchTimeAngles | null>(null);
+  const latest = useRef(options);
+
+  useEffect(() => {
+    latest.current = options;
+  });
 
   useFrame(() => {
-    const now = new Date(Date.now() + offsetRef.current * 60000);
-    const next = computeWatchAngles(now, opts.current.sweeping ?? true);
+    const offsetMinutes = getState().timeOffsetMinutes;
+    const now = new Date(Date.now() + offsetMinutes * 60000);
+    const next = computeWatchAngles(now, latest.current.sweeping ?? true);
     angles.current = next;
-    opts.current.onTick?.(next);
+    latest.current.onTick?.(next);
   });
 
   return angles;
-}
-
-/** Non-animated snapshot for UI readouts (updates once per second). */
-export function useWatchTimeSnapshot(offsetMinutes: number, tick: number): WatchTimeAngles {
-  return useMemo(() => {
-    void tick;
-    return computeWatchAngles(new Date(Date.now() + offsetMinutes * 60000), false);
-  }, [offsetMinutes, tick]);
 }

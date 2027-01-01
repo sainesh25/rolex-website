@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows } from "@react-three/drei";
 import { useGPUPerformance, type GPUProfile } from "@/hooks/useGPUPerformance";
 import { ENVIRONMENTS } from "@/lib/environments";
-import { runtime, setState, useExperienceState } from "@/lib/store";
+import { dispatchInit, getState, runtime, setState, useExperienceState } from "@/lib/store";
 import { createPedestalMaterial } from "@/shaders/underwater";
 import { StudioLighting } from "./StudioLighting";
 import { UnderwaterScene } from "./UnderwaterScene";
@@ -31,10 +31,20 @@ const SCENE_ENV_BY_PHASE: Record<number, keyof typeof ENVIRONMENTS> = {
  */
 export function RolexScene() {
   const profile = useGPUPerformance();
+  // Stop rendering while the tab is hidden (no wasted GPU work in the background).
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const onVisibility = () => setVisible(!document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   return (
     <Canvas
       className="rolex-canvas"
+      frameloop={visible ? "always" : "never"}
       dpr={profile.dpr}
       shadows={profile.shadows ? "soft" : false}
       gl={{
@@ -55,9 +65,55 @@ export function RolexScene() {
   );
 }
 
+/** Signals INTERACTIVE_READY once the model is loaded and a frame has rendered. */
+function ReadinessBeacon() {
+  const signalled = useRef(false);
+
+  useFrame(() => {
+    if (signalled.current) return;
+    const phase = getState().init.phase;
+    if (phase !== "INITIALIZING_RENDERER") return;
+    signalled.current = true;
+    // R3F invokes useFrame before rendering; the next animation frame runs after
+    // this one has been presented, so the first usable 3D frame is on screen.
+    requestAnimationFrame(() => {
+      runtime.firstFrameAt = performance.now();
+      dispatchInit({ type: "FIRST_FRAME" });
+    });
+  });
+
+  return null;
+}
+
+/** Context loss / restoration → init state machine (RECOVERING → INTERACTIVE_READY). */
+function WebGLHealth() {
+  const { gl } = useThree();
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      dispatchInit({ type: "CONTEXT_LOST", detail: "WebGL context lost" });
+    };
+    const onRestored = () => {
+      dispatchInit({ type: "CONTEXT_RESTORED" });
+    };
+    canvas.addEventListener("webglcontextlost", onLost, false);
+    canvas.addEventListener("webglcontextrestored", onRestored, false);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", onLost, false);
+      canvas.removeEventListener("webglcontextrestored", onRestored, false);
+    };
+  }, [gl]);
+
+  return null;
+}
+
 function SceneContent({ profile }: { profile: GPUProfile }) {
   return (
     <>
+      <WebGLHealth />
+      <ReadinessBeacon />
       <SceneBackdrop />
       <StoryDirector />
       <IntroDriver />
@@ -160,6 +216,8 @@ function Pedestal({ profile }: { profile: GPUProfile }) {
   const environment = useExperienceState((s) => s.environment);
   const meshRef = useRef<THREE.Mesh>(null);
   const reveal = useRef(0);
+
+  useEffect(() => () => material.dispose(), [material]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);

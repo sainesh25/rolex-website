@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { runtime, setState, type QualityTier } from "@/lib/store";
+import { detectWebGLSupport } from "@/lib/webgl";
 
 export interface GPUProfile {
   tier: QualityTier;
@@ -16,7 +17,7 @@ export interface GPUProfile {
   particleCount: number;
 }
 
-function detect(): GPUProfile {
+export function detectGPUProfile(): GPUProfile {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
@@ -25,29 +26,15 @@ function detect(): GPUProfile {
       ? ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4)
       : 4;
 
-  let gpu = "unknown";
-  let webgl2 = false;
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2");
-    webgl2 = !!gl;
-    if (gl) {
-      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
-      if (dbg) gpu = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? "unknown");
-      else gpu = String(gl.getParameter(gl.RENDERER) ?? "unknown");
-    }
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch {
-    webgl2 = false;
-  }
-
+  const support = detectWebGLSupport();
+  const gpu = support.renderer;
+  const webgl2 = support.webgl2;
   const webgpu = typeof navigator !== "undefined" && "gpu" in navigator;
   const weakGpu = /Mali|Adreno [1-5]|PowerVR|Intel HD Graphics [2-5]|SwiftShader|Software/i.test(gpu);
 
   let tier: QualityTier = "high";
   if (mobile || weakGpu || memory <= 2 || cores <= 2) tier = "low";
   else if (memory <= 4 || cores <= 4) tier = "medium";
-
   if (!webgl2) tier = "low";
 
   return {
@@ -66,23 +53,12 @@ function detect(): GPUProfile {
 
 /** GPU capability detection + adaptive quality tier. */
 export function useGPUPerformance(): GPUProfile {
-  const [profile, setProfile] = useState<GPUProfile>(() => ({
-    tier: "high",
-    dpr: [1, 2],
-    mobile: false,
-    webgpu: false,
-    webgl2: true,
-    gpu: "detecting",
-    postprocessing: true,
-    transmission: true,
-    shadows: true,
-    particleCount: 900,
-  }));
+  // Lazy initializer: detection runs once on the client (RolexScene is a
+  // client-only dynamic import), so no setState-in-effect is needed.
+  const [profile, setProfile] = useState<GPUProfile>(detectGPUProfile);
 
   useEffect(() => {
-    const detected = detect();
-    setProfile(detected);
-    setState({ quality: detected.tier, webglSupported: detected.webgl2 });
+    setState({ quality: detectGPUProfile().tier });
     runtime.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
 
