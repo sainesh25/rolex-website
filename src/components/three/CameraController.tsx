@@ -5,6 +5,9 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { runtime, useExperienceState } from "@/lib/store";
+import { INSPECT_VIEWS, type InspectView } from "@/lib/navigation";
+
+export type { InspectView } from "@/lib/navigation";
 
 // Ref handle type straight from the drei component, so no direct dependency on
 // its transitive `three-stdlib` package is needed (pnpm does not hoist it).
@@ -57,17 +60,6 @@ function sampleCamera(p: number, outPos: THREE.Vector3, outTarget: THREE.Vector3
   );
   return THREE.MathUtils.lerp(a.fov, b.fov, t);
 }
-
-export type InspectView = "front" | "back" | "side" | "movement" | "top" | "reset";
-
-const INSPECT_VIEWS: Record<InspectView, { pos: [number, number, number]; target: [number, number, number] }> = {
-  front: { pos: [0, 0.2, 8.6], target: [0, 0, 0.2] },
-  side: { pos: [8.2, 0.9, 2.2], target: [0, 0, 0] },
-  back: { pos: [0.6, 0.6, -8.6], target: [0, 0, -0.4] },
-  top: { pos: [0.2, 8.4, 2.6], target: [0, 0, 0] },
-  movement: { pos: [-2.4, -1.4, -8.6], target: [0, 0.32, -1.15] },
-  reset: { pos: [0, 0.2, 8.6], target: [0, 0, 0.2] },
-};
 
 let pendingView: InspectView | null = null;
 const pendingNudge = { theta: 0, phi: 0, zoom: 0 };
@@ -162,11 +154,11 @@ export function CameraController() {
     desiredPos.lerpVectors(introStart, desiredPos, reveal);
 
     // Cursor parallax (subtle, physically plausible).
-    const parallax = 0.45 * reveal;
+    const parallax = runtime.reducedMotion ? 0 : 0.45 * reveal;
     desiredPos.x += runtime.pointerX * parallax;
     desiredPos.y += -runtime.pointerY * parallax * 0.6;
 
-    const k = 1 - Math.exp(-dt * 4.2);
+    const k = runtime.reducedMotion ? 1 : 1 - Math.exp(-dt * 4.2);
     camera.position.lerp(desiredPos, k);
     currentTarget.lerp(desiredTarget, k);
     camera.lookAt(currentTarget);

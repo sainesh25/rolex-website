@@ -28,7 +28,9 @@ export interface WatchMaterialSet {
 export function createWatchMaterials(tier: QualityTier = "high"): WatchMaterialSet {
   const big = tier === "high" ? 1024 : 512;
   const small = tier === "high" ? 512 : 256;
-  const mapSize = tier === "high" ? 512 : tier === "medium" ? 256 : 0;
+  // Tiling normal/roughness maps: 384² (~10.6 MB total on high) is visually
+  // indistinguishable from 512² at this UV scale and saves ~8 MB of GPU memory.
+  const mapSize = tier === "high" ? 384 : tier === "medium" ? 192 : 0;
 
   const dialTex = makeDialTexture(big);
   const dialPrintTex = makeDialPrintTexture(big);

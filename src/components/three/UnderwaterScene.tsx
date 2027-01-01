@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -30,6 +30,17 @@ export function UnderwaterScene({ profile }: { profile: GPUProfile }) {
 
   const mix = useRef(0);
 
+  // Release GPU resources when the scene unmounts.
+  useEffect(() => {
+    return () => {
+      causticsFront.dispose();
+      causticsBack.dispose();
+      godRays.dispose();
+      particles.dispose();
+      particleGeo.dispose();
+    };
+  }, [causticsFront, causticsBack, godRays, particles, particleGeo]);
+
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
@@ -47,7 +58,7 @@ export function UnderwaterScene({ profile }: { profile: GPUProfile }) {
     particles.uniforms.uPixelRatio.value = state.gl.getPixelRatio();
   });
 
-  const visible = mix.current > 0.002 || underwater > 0;
+  const visible = underwater > 0;
 
   return (
     <group>

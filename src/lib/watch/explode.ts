@@ -30,6 +30,17 @@ export const EXPLODE_CHANNELS: ExplodeChannel[] = [
   { name: NODE.clasp, offset: [0, 0, -0.85], sequence: [0.15, 0.85] },
 ];
 
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
+/** Exploded-view amount for a scroll position (assemble → explode → reassemble). */
+export function storyExplode(p: number): number {
+  if (p < 0.3) return 0;
+  if (p < 0.44) return smoothstep((p - 0.3) / 0.14);
+  if (p < 0.8) return 1;
+  if (p < 0.9) return 1 - smoothstep((p - 0.8) / 0.1);
+  return 0;
+}
+
 export interface ExplodeTarget {
   node: THREE.Object3D;
   base: THREE.Vector3;
@@ -51,8 +62,6 @@ export function collectExplodeTargets(root: THREE.Object3D): ExplodeTarget[] {
   }
   return targets;
 }
-
-const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
 /** Apply an exploded-view amount (0 = assembled, 1 = fully separated). */
 export function applyExplode(targets: ExplodeTarget[], amount: number): void {

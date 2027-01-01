@@ -4,13 +4,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ENVIRONMENT_LIST, ENVIRONMENTS, ENVIRONMENT_ORDER } from "@/lib/environments";
 import { setState, useExperienceState } from "@/lib/store";
 import { computeWatchAngles } from "@/hooks/useWatchTime";
-import { nudgeInspectCamera, requestInspectView, type InspectView } from "./CameraController";
+import { nudgeInspectCamera, requestInspectView } from "./CameraController";
+import type { InspectView } from "@/lib/navigation";
+import { isFallbackActive } from "@/lib/initMachine";
 
 const VIEWS: { id: InspectView; label: string }[] = [
   { id: "front", label: "Front" },
+  { id: "three-quarter", label: "3/4" },
   { id: "side", label: "Side" },
   { id: "back", label: "Back" },
   { id: "top", label: "Top" },
+  { id: "macro", label: "Dial" },
   { id: "movement", label: "Movement" },
   { id: "reset", label: "Reset" },
 ];
@@ -42,6 +46,7 @@ export function WatchConfigurator() {
   const bezelTurns = useExperienceState((s) => s.bezelTurns);
   const timeOffset = useExperienceState((s) => s.timeOffsetMinutes);
   const timeSetting = useExperienceState((s) => s.timeSetting);
+  const fallback = useExperienceState((s) => isFallbackActive(s.init.phase));
   const [now, setNow] = useState<number | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -90,6 +95,7 @@ export function WatchConfigurator() {
       if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
       const key = event.key;
 
+      if (fallback) return;
       if (viewMode !== "inspect") {
         if (key.toLowerCase() === "i") {
           event.preventDefault();
@@ -157,10 +163,10 @@ export function WatchConfigurator() {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [viewMode, exploded, nightMode, bezelTurns, toggleFullscreen, exitInspect]);
+  }, [viewMode, exploded, nightMode, bezelTurns, toggleFullscreen, exitInspect, fallback]);
 
   const angles = useMemo(
-    () => computeWatchAngles(new Date((now ?? Date.now()) + timeOffset * 60000), false),
+    () => computeWatchAngles(new Date((now ?? 0) + timeOffset * 60000), false),
     [now, timeOffset],
   );
   const clockLabel = useMemo(() => {
@@ -169,7 +175,7 @@ export function WatchConfigurator() {
     return `${pad(angles.hours24)}:${pad(angles.minutes)}:${pad(angles.seconds)}`;
   }, [angles, now]);
 
-  if (viewMode !== "inspect") return null;
+  if (viewMode !== "inspect" || fallback) return null;
 
   const preset = ENVIRONMENTS[environment];
 
