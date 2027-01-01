@@ -68,16 +68,16 @@ export function StoryOverlay() {
         )}
         {phase === 6 && (
           <div className="cta-row">
-            <a className="btn primary" href="#enquiry">
-              Request an appointment
-            </a>
             <button
               type="button"
-              className="btn ghost"
+              className="btn primary"
               onClick={() => setState({ viewMode: "inspect" })}
             >
               Inspect in 360°
             </button>
+            <a className="btn ghost" href="#enquiry">
+              Discover the details
+            </a>
           </div>
         )}
       </article>

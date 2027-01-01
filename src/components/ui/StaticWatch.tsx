@@ -1,92 +1,214 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { computeWatchAngles } from "@/hooks/useWatchTime";
+import { FALLBACK_MESSAGES } from "@/lib/initMachine";
+import { useExperienceState } from "@/lib/store";
+
+interface StaticView {
+  id: string;
+  label: string;
+  src: string;
+  alt: string;
+  caption: string;
+}
 
 /**
- * Static, high-quality SVG presentation used when WebGL is unavailable.
- * The hands still display the live local time.
+ * Self-rendered product views captured from this project's own 3D watch model
+ * (scripts/capture-fallback.mjs). Stored locally, no third-party imagery.
  */
-export function StaticWatch() {
-  const [angles, setAngles] = useState(() => computeWatchAngles(new Date(), false));
+export const FALLBACK_VIEWS: StaticView[] = [
+  {
+    id: "front",
+    label: "Front",
+    src: "/images/fallback/front.jpg",
+    alt: "Submariner Date 126610LN, front product view on a dark studio background",
+    caption: "Full front view — Cerachrom bezel, lacquer dial and Cyclops lens.",
+  },
+  {
+    id: "three-quarter",
+    label: "Three-quarter",
+    src: "/images/fallback/three-quarter.jpg",
+    alt: "Submariner Date 126610LN seen from a three-quarter angle",
+    caption: "Three-quarter view showing the case profile, crown guards and lugs.",
+  },
+  {
+    id: "rear",
+    label: "Case back",
+    src: "/images/fallback/rear.jpg",
+    alt: "Rear view of the Submariner Date showing the screw-down Oyster case back",
+    caption: "Screw-down Oyster case back with the scalloped tool rim.",
+  },
+  {
+    id: "dial-macro",
+    label: "Dial macro",
+    src: "/images/fallback/dial-macro.jpg",
+    alt: "Close-up of the black lacquer dial with Rolex wordmark, hour markers and date window",
+    caption: "Dial detail — Chromalight hour markers, printed wordmark and date aperture.",
+  },
+  {
+    id: "movement",
+    label: "Movement",
+    src: "/images/fallback/movement.jpg",
+    alt: "Illustrative mechanical movement with bridges, gear train, jewels and oscillating weight",
+    caption:
+      "Illustrative movement — skeletonised bridges, gear train, ruby jewels and gold oscillating weight. A stylised reconstruction, not an exact calibre.",
+  },
+  {
+    id: "exploded",
+    label: "Exploded",
+    src: "/images/fallback/exploded.jpg",
+    alt: "Exploded view of the watch showing bezel, crystal, hands, dial, movement and case back separated",
+    caption: "Exploded assembly — crystal, bezel, hands, dial, movement and case back along the watch axis.",
+  },
+  {
+    id: "night",
+    label: "Night lume",
+    src: "/images/fallback/night.jpg",
+    alt: "The watch in darkness with glowing blue-green Chromalight hour markers and hands",
+    caption: "Night view — Chromalight markers and hands in the dark.",
+  },
+];
+
+const SPECS: [string, string][] = [
+  ["Reference", "126610LN"],
+  ["Case", "41 mm Oystersteel, monobloc middle case"],
+  ["Bezel", "Unidirectional 60-minute Cerachrom insert"],
+  ["Crystal", "Sapphire with Cyclops lens over the date"],
+  ["Dial", "Black lacquer, Chromalight display"],
+  ["Water resistance", "300 m / 1,000 ft"],
+  ["Bracelet", "Oyster, three-piece solid links, Oysterlock clasp"],
+  ["Movement", "Illustrative reconstruction, ~28,800 vph"],
+];
+
+const CHAPTERS: [string, string][] = [
+  ["Introduction", "The complete watch in a dark studio reveal."],
+  ["Macro", "Camera moves onto dial, crystal, markers and bezel."],
+  ["Exploded view", "Crystal, bezel, hands, dial, movement and case back separate."],
+  ["Mechanical movement", "Gear train, oscillating weight and balance wheel."],
+  ["Underwater", "Caustics, volumetric light and marine snow at 300 m."],
+  ["Reassembly", "Every layer returns to its assembled position."],
+  ["Final reveal", "The assembled watch on its display pedestal."],
+];
+
+export function StaticWatch({ onRetry }: { onRetry: () => void }) {
+  const reason = useExperienceState((s) => s.init.reason);
+  const detail = useExperienceState((s) => s.init.detail);
+  const phase = useExperienceState((s) => s.init.phase);
+  const [activeId, setActiveId] = useState(FALLBACK_VIEWS[0].id);
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(
-      () => setAngles(computeWatchAngles(new Date(), false)),
-      1000,
-    );
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const deg = (rad: number) => (rad * 180) / Math.PI;
-  const markers = Array.from({ length: 12 }, (_, i) => i);
+  const active = FALLBACK_VIEWS.find((v) => v.id === activeId) ?? FALLBACK_VIEWS[0];
+  const message = reason
+    ? FALLBACK_MESSAGES[reason]
+    : "Interactive 3D rendering is not available in this browser.";
+
+  const clockLabel = useMemo(() => {
+    if (now === null) return "--:--:--";
+    const angles = computeWatchAngles(new Date(now), false);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${pad(angles.hours24)}:${pad(angles.minutes)}:${pad(angles.seconds)}`;
+  }, [now]);
 
   return (
-    <div className="static-watch" role="img" aria-label="Rolex Submariner Date 126610LN, static presentation">
-      <svg viewBox="0 0 400 400" width="100%" height="100%">
-        <defs>
-          <radialGradient id="steel" cx="35%" cy="28%" r="80%">
-            <stop offset="0%" stopColor="#f4f6f8" />
-            <stop offset="45%" stopColor="#9aa1aa" />
-            <stop offset="100%" stopColor="#3c4148" />
-          </radialGradient>
-          <radialGradient id="dial" cx="42%" cy="35%" r="75%">
-            <stop offset="0%" stopColor="#17181b" />
-            <stop offset="100%" stopColor="#020203" />
-          </radialGradient>
-        </defs>
+    <section
+      className="static-experience"
+      data-testid="static-fallback"
+      data-reason={reason ?? "unknown"}
+      data-phase={phase}
+      aria-label="Static product presentation"
+    >
+      <header className="static-head">
+        <p className="kicker">Submariner Date · Reference 126610LN</p>
+        <h1>The reference diver, in still frames</h1>
+        <p className="static-notice" role="note">
+          {message} You are seeing a static presentation with self-rendered product views — not an
+          interactive 3D scene. Page content, specifications and links below work normally.
+        </p>
+        {detail ? <p className="static-detail">Technical detail: {detail}</p> : null}
+      </header>
 
-        <circle cx="200" cy="200" r="170" fill="url(#steel)" />
-        <circle cx="200" cy="200" r="168" fill="none" stroke="#e8ebef" strokeWidth="1.5" opacity="0.6" />
-        <circle cx="200" cy="200" r="150" fill="#050506" />
-        <circle cx="200" cy="200" r="150" fill="none" stroke="#cfd6dd" strokeWidth="1" opacity="0.5" />
+      <div className="static-gallery">
+        <figure className="static-figure">
+          <img
+            key={active.id}
+            src={active.src}
+            alt={active.alt}
+            width={1280}
+            height={800}
+            loading={active.id === "front" ? "eager" : "lazy"}
+            decoding="async"
+          />
+          <figcaption>
+            <strong>{active.label}</strong> — {active.caption}
+          </figcaption>
+        </figure>
 
-        {Array.from({ length: 60 }, (_, i) => {
-          const a = (i / 60) * Math.PI * 2;
-          const major = i % 5 === 0;
-          const r0 = major ? 126 : 134;
-          const r1 = 146;
-          return (
-            <line
-              key={i}
-              x1={200 + Math.sin(a) * r0}
-              y1={200 - Math.cos(a) * r0}
-              x2={200 + Math.sin(a) * r1}
-              y2={200 - Math.cos(a) * r1}
-              stroke="#e6edf3"
-              strokeWidth={major ? 3 : 1.2}
-              opacity={i < 15 ? 1 : 0.75}
-            />
-          );
-        })}
+        <div className="static-thumbs" role="group" aria-label="Product views">
+          {FALLBACK_VIEWS.map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              aria-pressed={view.id === active.id}
+              className="static-thumb"
+              onClick={() => setActiveId(view.id)}
+            >
+              <img src={view.src} alt="" width={160} height={100} loading="lazy" decoding="async" />
+              <span>{view.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-        <circle cx="200" cy="200" r="128" fill="#0a0a0b" />
+      <div className="static-actions">
+        <button type="button" className="btn primary" onClick={onRetry}>
+          Retry interactive 3D
+        </button>
+        <a className="btn ghost" href="#specs">
+          View specifications
+        </a>
+        <a
+          className="btn ghost"
+          href="https://www.rolex.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Visit the official Rolex site
+        </a>
+      </div>
 
-        <g transform={`rotate(${-deg(angles.hour)} 200 200)`}>
-          <rect x="193" y="140" width="14" height="70" rx="6" fill="#e4e8ec" />
-          <circle cx="200" cy="118" r="17" fill="#e4e8ec" />
-          <circle cx="200" cy="118" r="11" fill="#9ff5e2" />
-        </g>
-        <g transform={`rotate(${-deg(angles.minute)} 200 200)`}>
-          <rect x="195" y="76" width="10" height="130" rx="5" fill="#e9edf1" />
-          <rect x="196.5" y="92" width="7" height="100" rx="3.5" fill="#9ff5e2" />
-        </g>
-        <g transform={`rotate(${-deg(angles.second)} 200 200)`}>
-          <rect x="198.5" y="62" width="3" height="170" rx="1.5" fill="#f3f6f9" />
-          <circle cx="200" cy="96" r="5" fill="#9ff5e2" />
-        </g>
-        <circle cx="200" cy="200" r="8" fill="#d8dde3" />
+      <section id="specs" className="static-specs" aria-label="Technical specifications">
+        <h2>Specifications</h2>
+        <dl>
+          {SPECS.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>Local time</dt>
+            <dd>{clockLabel}</dd>
+          </div>
+        </dl>
+      </section>
 
-        <rect x="318" y="188" width="42" height="26" rx="4" fill="#f4f3ee" stroke="#cfd6dd" strokeWidth="2" />
-        <text x="339" y="206" textAnchor="middle" fontSize="16" fontFamily="Helvetica, Arial, sans-serif" fill="#111">
-          {angles.date}
-        </text>
-        <circle cx="336" cy="200" r="26" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.25)" />
-      </svg>
-      <p className="static-caption">
-        WebGL is not available in this browser — showing a static presentation. The hands still
-        track your local time.
-      </p>
-    </div>
+      <section className="static-chapters" aria-label="In the interactive experience">
+        <h2>In the interactive 3D experience</h2>
+        <ol>
+          {CHAPTERS.map(([title, body]) => (
+            <li key={title}>
+              <strong>{title}</strong>
+              <span>{body}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </section>
   );
 }

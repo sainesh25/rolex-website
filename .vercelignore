@@ -19,3 +19,11 @@ cache
 # Git metadata and docs not needed for the build
 .git
 AGENTS.md
+
+# Tests and tooling configs (not part of the deployed app)
+tests
+test-results
+playwright-report
+playwright.config.ts
+vitest.config.mts
+eslint.config.mjs
