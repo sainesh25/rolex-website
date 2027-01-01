@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import {
-  HOTSPOTS,
-  hotspotScreen,
-  hotspotsVisible,
-} from "@/components/three/WatchHotspots";
+import { HOTSPOTS, hotspotScreen, hotspotsVisible } from "@/lib/hotspots";
 import { useExperienceState } from "@/lib/store";
 
 /** DOM annotation labels positioned from the projected 3D anchor points. */
