@@ -1,0 +1,21 @@
+# Dependencies and build output are produced on Vercel
+node_modules
+.next
+out
+build
+tsconfig.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# Kenmark Studio workspace metadata
+.kenmark-studio
+.agents
+brain
+
+# Local CAD/model tooling (forma-ai-service clone, python venv, screenshots)
+temp
+cache
+
+# Git metadata and docs not needed for the build
+.git
+AGENTS.md

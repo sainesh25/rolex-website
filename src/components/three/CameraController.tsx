@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ComponentRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { runtime, useExperienceState } from "@/lib/store";
+
+// Ref handle type straight from the drei component, so no direct dependency on
+// its transitive `three-stdlib` package is needed (pnpm does not hoist it).
+type OrbitControlsImpl = ComponentRef<typeof OrbitControls>;
 
 interface CamKey {
   p: number;

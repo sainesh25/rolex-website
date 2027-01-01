@@ -35,3 +35,5 @@ next-env.d.ts
 
 # local CAD model tooling: cloned forma-ai-service, python venv, screenshots
 /temp/
+
+.vercel
