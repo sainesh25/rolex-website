@@ -26,3 +26,18 @@ Evidence:
 - .gitignore
 - src/components/three/CameraController.tsx
 - https://rolex-website-dun.vercel.app
+
+## Production remediation redeploy (verified 2027-01-01)
+
+- Production redeployed with `npx vercel@latest deploy --prod --yes` (project `sainesh25s-projects/rolex-website`, alias https://rolex-website-dun.vercel.app preserved). Current production deployment: rolex-website-isocp2xou-sainesh25s-projects.vercel.app; previous known-good rollback target: rolex-website-oaze7lxce-sainesh25s-projects.vercel.app.
+- A Vercel preview (rolex-website-oj56l6pqe-…) was built and verified first; preview URLs sit behind Vercel Deployment Protection, use `vercel curl` to check them.
+- Vercel installs from `pnpm-lock.yaml` (pnpm 10). After adding devDeps (vitest, @playwright/test, eslint, eslint-config-next) the Studio preview manager regenerated the lockfile; it is committed in sync with package.json. `npm install --include=dev` is needed locally because npm config `omit=dev` on this machine.
+- `.vercelignore` also excludes tests/, test-results/, playwright-report/, playwright.config.ts, vitest.config.mts, eslint.config.mjs.
+- Production verification (Playwright + SwiftShader): `/` with WebGL → INTERACTIVE_READY, canvas present, loader removed from DOM, 0 mailto links, official rolex.com link present; `?mode=inspect&env=emerald&view=movement` → configurator + exploded pressed; WebGL disabled → FALLBACK_READY, reason no-webgl, fallback rendered with self-hosted front.jpg loaded, loader gone, page scrolls.
+
+_Recorded by Studio run `6b378d399016c007d1640128` · verified_change · 2027-01-01T13:05:49.338Z_
+
+Evidence:
+- vercel deploy --prod output (rolex-website-isocp2xou)
+- temp/verify-prod.mjs
+- temp/verification/after-prod/
