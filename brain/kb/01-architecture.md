@@ -85,3 +85,17 @@ Evidence:
 - src/components/three/StudioLighting.tsx
 - src/components/three/PostProcessing.tsx
 - src/components/three/RolexModel.tsx
+
+## Hotspot data split out of the R3F module (verified 2027-01-01)
+
+- `HotspotOverlay.tsx` (DOM, imported by `page.tsx`) used to import `HOTSPOTS/hotspotScreen/hotspotsVisible` from `src/components/three/WatchHotspots.tsx`, which imports `@react-three/fiber` + `three` — so three.js was pulled into the initial page chunk (defeating the `dynamic()` import of `RolexScene`) and a stale Turbopack R3F chunk produced "module factory is not available" (`next/dist/build/polyfills/process.js`).
+- Fix: hotspot anchors, the screen-space buffer and `hotspotsVisible()` now live in `src/lib/hotspots.ts` (no three/R3F imports); `WatchHotspots.tsx` imports and re-exports them and keeps only the `useFrame` projection. Regression test in `tests/unit/hotspots.test.ts` asserts the module stays renderer-free.
+- Dev-only Turbopack warning "Persisting failed … user-mapped section open" after deleting `.next` while a node process still mapped files: stop preview → remove `.next` → start preview.
+
+_Recorded by Studio run `6b37a88c9016c007d1640143` · verified_change · 2027-01-01T13:32:34.463Z_
+
+Evidence:
+- src/lib/hotspots.ts
+- src/components/three/WatchHotspots.tsx
+- src/components/ui/HotspotOverlay.tsx
+- tests/unit/hotspots.test.ts
