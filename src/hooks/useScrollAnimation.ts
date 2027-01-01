@@ -21,6 +21,10 @@ export function useScrollAnimation(
 
     gsap.registerPlugin(ScrollTrigger);
 
+    // Declared before ScrollTrigger.create: the callback can fire synchronously
+    // during creation, which would otherwise hit the temporal dead zone.
+    let lastPhase = phaseForProgress(runtime.scrollProgress);
+
     const trigger = ScrollTrigger.create({
       trigger: el,
       start: "top top",
@@ -40,8 +44,6 @@ export function useScrollAnimation(
         runtime.scrollProgress = Math.min(1, Math.max(0, self.progress));
       },
     });
-
-    let lastPhase = phaseForProgress(runtime.scrollProgress);
 
     const refresh = () => ScrollTrigger.refresh();
     window.addEventListener("resize", refresh);
